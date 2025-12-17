@@ -1,7 +1,0 @@
-DirectoryIndex index.php index.html
-
-ErrorDocument 404 /index.php
-
-<IfModule mime_module>
-  AddHandler application/x-httpd-ea-php81 .php .php8 .phtml
-</IfModule>
