@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>여행 가계부</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+            background: #1a1a1a;
+            color: #e0e0e0;
+            padding: 10px;
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+        
+        .header h1 {
+            font-size: 24px;
+            color: #fff;
+            margin-bottom: 5px;
+        }
+        
+        .header .subtitle {
+            font-size: 14px;
+            color: #bdc3c7;
+        }
+        
+        .settings-toggle {
+            background: #34495e;
+            padding: 12px 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        
+        .settings-toggle:hover {
+            background: #3d566e;
+        }
+        
+        .settings-content {
+            display: none;
+            background: #2c3e50;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        
+        .settings-content.active {
+            display: block;
+        }
+        
+        .form-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .form-group label {
+            font-size: 12px;
+            color: #95a5a6;
+            font-weight: bold;
+        }
+        
+        .form-group input {
+            padding: 10px;
+            background: #34495e;
+            border: 1px solid #4a5f7f;
+            border-radius: 6px;
+            color: #e0e0e0;
+            font-size: 14px;
+        }
+        
+        .form-group input:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+        
+        .category-section {
+            margin-bottom: 20px;
+        }
+        
+        .category-section h4 {
+            color: #3498db;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+        
+        .category-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        
+        .category-item {
+            background: #34495e;
+            padding: 8px 12px;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+        }
+        
+        .category-item .info {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        
+        .category-item .emoji {
+            font-size: 16px;
+        }
+        
+        .category-item .remove {
+            cursor: pointer;
+            color: #e74c3c;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        
+        .add-category {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .add-category input {
+            padding: 8px;
+            background: #34495e;
+            border: 1px solid #4a5f7f;
+            border-radius: 6px;
+            color: #e0e0e0;
+            font-size: 13px;
+        }
+        
+        .add-category input:first-child {
+            width: 60px;
+        }
+        
+        .add-category input:nth-child(2) {
+            flex: 1;
+        }
+        
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .summary-card {
+            background: #2c3e50;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        
+        .summary-card h3 {
+            font-size: 11px;
+            color: #95a5a6;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+        
+        .summary-card .amount {
+            font-size: 20px;
+            font-weight: bold;
+            color: #3498db;
+            margin-bottom: 3px;
+        }
+        
+        .summary-card .converted {
+            font-size: 11px;
+            color: #7f8c8d;
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .tab {
+            flex: 1;
+            padding: 12px;
+            background: #34495e;
+            border-radius: 8px;
+            text-align: center;
+            cursor: pointer;
+            font-weight: bold;
+            color: #95a5a6;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+        
+        .tab.active {
+            background: #3498db;
+            color: #fff;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .day-section {
+            background: #2c3e50;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        
+        .day-header {
+            background: #34495e;
+            padding: 12px 15px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .day-header:hover {
+            background: #3d566e;
+        }
+        
+        .day-header h3 {
+            font-size: 14px;
+            color: #3498db;
+        }
+        
+        .day-header .actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .day-content {
+            display: none;
+            padding: 15px;
+        }
+        
+        .day-content.active {
+            display: block;
+        }
+        
+        .expense-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+            font-size: 13px;
+        }
+        
+        .expense-table th {
+            background: #34495e;
+            color: #bdc3c7;
+            padding: 8px 6px;
+            text-align: left;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        
+        .expense-table td {
+            padding: 8px 6px;
+            border-bottom: 1px solid #34495e;
+        }
+        
+        .expense-table input,
+        .expense-table select {
+            width: 100%;
+            padding: 6px;
+            background: #34495e;
+            border: 1px solid #4a5f7f;
+            border-radius: 4px;
+            color: #e0e0e0;
+            font-size: 12px;
+        }
+        
+        .expense-table input[type="number"] {
+            text-align: right;
+        }
+        
+        .day-total {
+            background: #34495e;
+            padding: 10px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 13px;
+            margin-top: 10px;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 13px;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: #3498db;
+            color: #fff;
+        }
+        
+        .btn-primary:hover {
+            background: #2980b9;
+        }
+        
+        .btn-success {
+            background: #27ae60;
+            color: #fff;
+        }
+        
+        .btn-success:hover {
+            background: #229954;
+        }
+        
+        .btn-danger {
+            background: #e74c3c;
+            color: #fff;
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+        
+        .btn-danger:hover {
+            background: #c0392b;
+        }
+        
+        .btn-warning {
+            background: #f39c12;
+            color: #fff;
+        }
+        
+        .btn-warning:hover {
+            background: #d68910;
+        }
+        
+        .buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .category-breakdown {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 15px;
+        }
+        
+        .category-card {
+            background: #2c3e50;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        
+        .category-card h4 {
+            color: #3498db;
+            margin-bottom: 12px;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .category-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .category-stats .stat {
+            text-align: center;
+        }
+        
+        .category-stats .stat .label {
+            font-size: 10px;
+            color: #95a5a6;
+            margin-bottom: 3px;
+        }
+        
+        .category-stats .stat .value {
+            font-size: 16px;
+            font-weight: bold;
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+        
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 20px;
+            }
+            
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+            
+            .summary-cards {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            
+            .tabs {
+                flex-direction: column;
+            }
+            
+            .expense-table {
+                font-size: 11px;
+            }
+            
+            .expense-table th,
+            .expense-table td {
+                padding: 6px 4px;
+            }
+            
+            .buttons {
+                flex-direction: column;
+            }
+            
+            .btn {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1 id="tripTitle">여행 가계부</h1>
+            <div class="subtitle" id="tripSubtitle">설정을 입력해주세요</div>
+        </div>
+
+        <!-- 설정 -->
+        <div class="settings-toggle" onclick="toggleSettings()">
+            <span style="font-weight: bold;">⚙️ 여행 설정</span>
+            <span id="settingsArrow">▼</span>
+        </div>
+        
+        <div class="settings-content" id="settingsContent">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>🌍 여행지</label>
+                    <input type="text" id="tripDestination" placeholder="예: 태국" value="태국">
+                </div>
+                <div class="form-group">
+                    <label>📅 시작일</label>
+                    <input type="date" id="tripStartDate" value="2024-12-17">
+                </div>
+                <div class="form-group">
+                    <label>📅 종료일</label>
+                    <input type="date" id="tripEndDate" value="2025-01-08">
+                </div>
+                <div class="form-group">
+                    <label>💱 통화</label>
+                    <input type="text" id="localCurrency" placeholder="예: ฿" value="฿">
+                </div>
+                <div class="form-group">
+                    <label>💱 환율 (1통화 = ?원)</label>
+                    <input type="number" id="exchangeRate" placeholder="40" value="40">
+                </div>
+            </div>
+            
+            <div class="category-section">
+                <h4>📂 카테고리 관리</h4>
+                <div class="category-grid" id="categoryList"></div>
+                <div class="add-category">
+                    <input type="text" id="newCategoryEmoji" placeholder="🚗">
+                    <input type="text" id="newCategoryName" placeholder="카테고리명">
+                    <button class="btn btn-success" onclick="addCategory()">➕</button>
+                </div>
+            </div>
+            
+            <button class="btn btn-primary" style="width: 100%;" onclick="saveSettings()">💾 설정 저장</button>
+        </div>
+
+        <!-- 요약 카드 -->
+        <div class="summary-cards">
+            <div class="summary-card">
+                <h3>예산</h3>
+                <div class="amount" id="totalBudget">0</div>
+                <div class="converted" id="totalBudgetKRW">0원</div>
+            </div>
+            <div class="summary-card">
+                <h3>실제</h3>
+                <div class="amount" id="totalActual">0</div>
+                <div class="converted" id="totalActualKRW">0원</div>
+            </div>
+            <div class="summary-card">
+                <h3>차액</h3>
+                <div class="amount" id="totalDiff">0</div>
+                <div class="converted" id="totalDiffKRW">0원</div>
+            </div>
+        </div>
+
+        <!-- 버튼 -->
+        <div class="buttons">
+            <button class="btn btn-warning" onclick="downloadTemplate()">📄 엑셀 양식 다운로드</button>
+            <button class="btn btn-success" onclick="document.getElementById('excelUpload').click()">📥 엑셀 업로드</button>
+            <button class="btn btn-primary" onclick="downloadExcel()">📊 엑셀 다운로드</button>
+            <input type="file" id="excelUpload" accept=".xlsx,.xls" onchange="uploadExcel(event)">
+        </div>
+
+        <!-- 탭 -->
+        <div class="tabs">
+            <div class="tab active" onclick="showTab('daily')">📅 일별 입력</div>
+            <div class="tab" onclick="showTab('category')">📊 카테고리별</div>
+        </div>
+
+        <!-- 일별 탭 -->
+        <div id="dailyTab" class="tab-content active">
+            <button class="btn btn-success" style="margin-bottom: 15px;" onclick="addDay()">➕ 날짜 추가</button>
+            <div id="daysContainer"></div>
+        </div>
+
+        <!-- 카테고리별 탭 -->
+        <div id="categoryTab" class="tab-content">
+            <div class="category-breakdown" id="categoryBreakdown"></div>
+        </div>
+    </div>
+
+    <script>
+        let tripData = {
+            destination: '태국',
+            startDate: '2024-12-17',
+            endDate: '2025-01-08',
+            currency: '฿',
+            exchangeRate: 40,
+            categories: [
+                { emoji: '🚗', name: '교통' },
+                { emoji: '🏨', name: '숙박' },
+                { emoji: '⛳', name: '골프' },
+                { emoji: '🍴', name: '식비' },
+                { emoji: '🎡', name: '관광' },
+                { emoji: '🛍️', name: '쇼핑' },
+                { emoji: '💡', name: '기타' }
+            ],
+            days: []
+        };
+
+        // 초기화
+        function init() {
+            loadFromLocalStorage();
+            updateHeader();
+            renderCategories();
+            renderDays();
+            calculateAll();
+        }
+
+        function toggleSettings() {
+            const content = document.getElementById('settingsContent');
+            const arrow = document.getElementById('settingsArrow');
+            
+            if (content.classList.contains('active')) {
+                content.classList.remove('active');
+                arrow.textContent = '▼';
+            } else {
+                content.classList.add('active');
+                arrow.textContent = '▲';
+            }
+        }
+
+        function saveSettings() {
+            tripData.destination = document.getElementById('tripDestination').value;
+            tripData.startDate = document.getElementById('tripStartDate').value;
+            tripData.endDate = document.getElementById('tripEndDate').value;
+            tripData.currency = document.getElementById('localCurrency').value;
+            tripData.exchangeRate = parseFloat(document.getElementById('exchangeRate').value) || 1;
+            
+            updateHeader();
+            saveToLocalStorage();
+            calculateAll();
+            alert('✅ 설정이 저장되었습니다!');
+        }
+
+        function updateHeader() {
+            document.getElementById('tripTitle').textContent = `${tripData.destination} 여행 가계부`;
+            document.getElementById('tripSubtitle').textContent = `${tripData.startDate} ~ ${tripData.endDate}`;
+        }
+
+        // 카테고리
+        function renderCategories() {
+            const container = document.getElementById('categoryList');
+            container.innerHTML = '';
+            
+            tripData.categories.forEach((cat, index) => {
+                const item = document.createElement('div');
+                item.className = 'category-item';
+                item.innerHTML = `
+                    <div class="info">
+                        <span class="emoji">${cat.emoji}</span>
+                        <span>${cat.name}</span>
+                    </div>
+                    <span class="remove" onclick="removeCategory(${index})">✕</span>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function addCategory() {
+            const emoji = document.getElementById('newCategoryEmoji').value.trim();
+            const name = document.getElementById('newCategoryName').value.trim();
+            
+            if (!emoji || !name) {
+                alert('이모지와 카테고리명을 모두 입력해주세요.');
+                return;
+            }
+            
+            tripData.categories.push({ emoji, name });
+            document.getElementById('newCategoryEmoji').value = '';
+            document.getElementById('newCategoryName').value = '';
+            
+            renderCategories();
+            saveToLocalStorage();
+        }
+
+        function removeCategory(index) {
+            if (confirm('이 카테고리를 삭제하시겠습니까?')) {
+                tripData.categories.splice(index, 1);
+                renderCategories();
+                saveToLocalStorage();
+            }
+        }
+
+        // 날짜
+        function addDay() {
+            const date = prompt('날짜를 입력하세요 (YYYY-MM-DD):', 
+                tripData.days.length > 0 ? 
+                    incrementDate(tripData.days[tripData.days.length - 1].date) : 
+                    tripData.startDate
+            );
+            
+            if (!date) return;
+            
+            tripData.days.push({ date, items: [] });
+            tripData.days.sort((a, b) => new Date(a.date) - new Date(b.date));
+            renderDays();
+            saveToLocalStorage();
+        }
+
+        function incrementDate(dateStr) {
+            const date = new Date(dateStr);
+            date.setDate(date.getDate() + 1);
+            return date.toISOString().split('T')[0];
+        }
+
+        function deleteDay(index) {
+            if (confirm('이 날짜를 삭제하시겠습니까?')) {
+                tripData.days.splice(index, 1);
+                renderDays();
+                calculateAll();
+                saveToLocalStorage();
+            }
+        }
+
+        function renderDays() {
+            const container = document.getElementById('daysContainer');
+            container.innerHTML = '';
+            
+            tripData.days.forEach((day, dayIndex) => {
+                const section = document.createElement('div');
+                section.className = 'day-section';
+                
+                section.innerHTML = `
+                    <div class="day-header" onclick="toggleDay(this)">
+                        <h3>📅 ${day.date} (${getDayOfWeek(day.date)})</h3>
+                        <div class="actions">
+                            <button class="btn btn-danger" onclick="event.stopPropagation(); deleteDay(${dayIndex})">🗑️</button>
+                            <span class="toggle">▼</span>
+                        </div>
+                    </div>
+                    <div class="day-content">
+                        <table class="expense-table">
+                            <thead>
+                                <tr>
+                                    <th style="width: 60px;">시간</th>
+                                    <th>항목</th>
+                                    <th style="width: 100px;">카테고리</th>
+                                    <th style="width: 80px;">예산</th>
+                                    <th style="width: 80px;">실제</th>
+                                    <th style="width: 60px;">차액</th>
+                                    <th>메모</th>
+                                    <th style="width: 40px;"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="day-${dayIndex}-items"></tbody>
+                        </table>
+                        <button class="btn btn-success" onclick="addItem(${dayIndex})">➕ 항목 추가</button>
+                        <div class="day-total">
+                            <span>일일 합계</span>
+                            <span>
+                                예산: <span class="day-budget">0${tripData.currency}</span> | 
+                                실제: <span class="day-actual">0${tripData.currency}</span> | 
+                                차액: <span class="day-diff">0${tripData.currency}</span>
+                            </span>
+                        </div>
+                    </div>
+                `;
+                
+                container.appendChild(section);
+                renderDayItems(dayIndex);
+            });
+        }
+
+        function renderDayItems(dayIndex) {
+            const tbody = document.getElementById(`day-${dayIndex}-items`);
+            tbody.innerHTML = '';
+            
+            const day = tripData.days[dayIndex];
+            day.items.forEach((item, itemIndex) => {
+                const tr = document.createElement('tr');
+                const diff = (item.actual || 0) - (item.budget || 0);
+                const diffColor = diff > 0 ? '#e74c3c' : (diff < 0 ? '#27ae60' : '#95a5a6');
+                
+                tr.innerHTML = `
+                    <td><input type="text" value="${item.time || ''}" onchange="updateItem(${dayIndex}, ${itemIndex}, 'time', this.value)"></td>
+                    <td><input type="text" value="${item.name || ''}" onchange="updateItem(${dayIndex}, ${itemIndex}, 'name', this.value)"></td>
+                    <td>
+                        <select onchange="updateItem(${dayIndex}, ${itemIndex}, 'category', this.value)">
+                            ${tripData.categories.map(cat => 
+                                `<option value="${cat.name}" ${item.category === cat.name ? 'selected' : ''}>
+                                    ${cat.emoji} ${cat.name}
+                                </option>`
+                            ).join('')}
+                        </select>
+                    </td>
+                    <td><input type="number" value="${item.budget || 0}" onchange="updateItem(${dayIndex}, ${itemIndex}, 'budget', this.value)"></td>
+                    <td><input type="number" value="${item.actual || 0}" onchange="updateItem(${dayIndex}, ${itemIndex}, 'actual', this.value)"></td>
+                    <td style="text-align: center; font-weight: bold; color: ${diffColor};">${diff.toFixed(0)}</td>
+                    <td><input type="text" value="${item.memo || ''}" onchange="updateItem(${dayIndex}, ${itemIndex}, 'memo', this.value)"></td>
+                    <td><button class="btn btn-danger" onclick="deleteItem(${dayIndex}, ${itemIndex})">🗑️</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+            
+            calculateDayTotal(dayIndex);
+        }
+
+        function addItem(dayIndex) {
+            const defaultCategory = tripData.categories[0].name;
+            tripData.days[dayIndex].items.push({
+                time: '',
+                name: '',
+                category: defaultCategory,
+                budget: 0,
+                actual: 0,
+                memo: ''
+            });
+            renderDayItems(dayIndex);
+            saveToLocalStorage();
+        }
+
+        function updateItem(dayIndex, itemIndex, field, value) {
+            tripData.days[dayIndex].items[itemIndex][field] = 
+                (field === 'budget' || field === 'actual') ? parseFloat(value) || 0 : value;
+            calculateDayTotal(dayIndex);
+            calculateAll();
+            saveToLocalStorage();
+        }
+
+        function deleteItem(dayIndex, itemIndex) {
+            if (confirm('이 항목을 삭제하시겠습니까?')) {
+                tripData.days[dayIndex].items.splice(itemIndex, 1);
+                renderDayItems(dayIndex);
+                calculateAll();
+                saveToLocalStorage();
+            }
+        }
+
+        function toggleDay(header) {
+            const content = header.nextElementSibling;
+            const toggle = header.querySelector('.toggle');
+            
+            if (content.classList.contains('active')) {
+                content.classList.remove('active');
+                toggle.textContent = '▼';
+            } else {
+                content.classList.add('active');
+                toggle.textContent = '▲';
+            }
+        }
+
+        function getDayOfWeek(dateStr) {
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            const date = new Date(dateStr);
+            return days[date.getDay()];
+        }
+
+        // 계산
+        function calculateDayTotal(dayIndex) {
+            const day = tripData.days[dayIndex];
+            let budgetSum = 0, actualSum = 0;
+            
+            day.items.forEach(item => {
+                budgetSum += item.budget || 0;
+                actualSum += item.actual || 0;
+            });
+            
+            const section = document.querySelectorAll('.day-section')[dayIndex];
+            if (section) {
+                section.querySelector('.day-budget').textContent = budgetSum.toFixed(0) + tripData.currency;
+                section.querySelector('.day-actual').textContent = actualSum.toFixed(0) + tripData.currency;
+                
+                const diffSpan = section.querySelector('.day-diff');
+                const diff = actualSum - budgetSum;
+                diffSpan.textContent = diff.toFixed(0) + tripData.currency;
+                diffSpan.style.color = diff > 0 ? '#e74c3c' : (diff < 0 ? '#27ae60' : '#95a5a6');
+            }
+        }
+
+        function calculateAll() {
+            let totalBudget = 0, totalActual = 0;
+            
+            tripData.days.forEach(day => {
+                day.items.forEach(item => {
+                    totalBudget += item.budget || 0;
+                    totalActual += item.actual || 0;
+                });
+            });
+            
+            const diff = totalActual - totalBudget;
+            
+            document.getElementById('totalBudget').textContent = totalBudget.toFixed(0) + tripData.currency;
+            document.getElementById('totalBudgetKRW').textContent = (totalBudget * tripData.exchangeRate).toLocaleString() + '원';
+            
+            document.getElementById('totalActual').textContent = totalActual.toFixed(0) + tripData.currency;
+            document.getElementById('totalActualKRW').textContent = (totalActual * tripData.exchangeRate).toLocaleString() + '원';
+            
+            document.getElementById('totalDiff').textContent = diff.toFixed(0) + tripData.currency;
+            document.getElementById('totalDiffKRW').textContent = (diff * tripData.exchangeRate).toLocaleString() + '원';
+        }
+
+        // 탭
+        function showTab(tabName) {
+            document.getElementById('dailyTab').classList.remove('active');
+            document.getElementById('categoryTab').classList.remove('active');
+            
+            const tabs = document.querySelectorAll('.tab');
+            tabs.forEach(tab => tab.classList.remove('active'));
+            
+            if (tabName === 'daily') {
+                document.getElementById('dailyTab').classList.add('active');
+                tabs[0].classList.add('active');
+            } else {
+                document.getElementById('categoryTab').classList.add('active');
+                tabs[1].classList.add('active');
+                renderCategoryBreakdown();
+            }
+        }
+
+        function renderCategoryBreakdown() {
+            const container = document.getElementById('categoryBreakdown');
+            const categoryTotals = {};
+            
+            tripData.categories.forEach(cat => {
+                categoryTotals[cat.name] = { budget: 0, actual: 0, emoji: cat.emoji };
+            });
+            
+            tripData.days.forEach(day => {
+                day.items.forEach(item => {
+                    const cat = item.category || '기타';
+                    if (!categoryTotals[cat]) {
+                        categoryTotals[cat] = { budget: 0, actual: 0, emoji: '💡' };
+                    }
+                    categoryTotals[cat].budget += item.budget || 0;
+                    categoryTotals[cat].actual += item.actual || 0;
+                });
+            });
+            
+            let html = '';
+            Object.keys(categoryTotals).forEach(catName => {
+                const data = categoryTotals[catName];
+                if (data.actual > 0 || data.budget > 0) {
+                    const diff = data.actual - data.budget;
+                    const diffColor = diff > 0 ? '#e74c3c' : (diff < 0 ? '#27ae60' : '#95a5a6');
+                    
+                    html += `
+                        <div class="category-card">
+                            <h4>${data.emoji} ${catName}</h4>
+                            <div class="category-stats">
+                                <div class="stat">
+                                    <div class="label">예산</div>
+                                    <div class="value" style="color: #3498db;">${data.budget.toFixed(0)}${tripData.currency}</div>
+                                </div>
+                                <div class="stat">
+                                    <div class="label">실제</div>
+                                    <div class="value" style="color: #27ae60;">${data.actual.toFixed(0)}${tripData.currency}</div>
+                                </div>
+                                <div class="stat">
+                                    <div class="label">차액</div>
+                                    <div class="value" style="color: ${diffColor};">
+                                        ${diff > 0 ? '+' : ''}${diff.toFixed(0)}${tripData.currency}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+            
+            container.innerHTML = html || '<p style="text-align: center; color: #95a5a6;">데이터가 없습니다.</p>';
+        }
+
+        // 로컬 저장
+        function saveToLocalStorage() {
+            localStorage.setItem('travelBudgetData', JSON.stringify(tripData));
+        }
+
+        function loadFromLocalStorage() {
+            const saved = localStorage.getItem('travelBudgetData');
+            if (saved) {
+                tripData = JSON.parse(saved);
+            }
+        }
+
+        // 엑셀 양식 다운로드
+        function downloadTemplate() {
+            const wb = XLSX.utils.book_new();
+            
+            // 설정 시트
+            const settingsData = [
+                ['여행 설정'],
+                ['항목', '값'],
+                ['여행지', tripData.destination],
+                ['시작일', tripData.startDate],
+                ['종료일', tripData.endDate],
+                ['통화', tripData.currency],
+                ['환율', tripData.exchangeRate],
+                [],
+                ['카테고리'],
+                ['이모지', '이름'],
+                ...tripData.categories.map(cat => [cat.emoji, cat.name])
+            ];
+            const ws1 = XLSX.utils.aoa_to_sheet(settingsData);
+            XLSX.utils.book_append_sheet(wb, ws1, '설정');
+            
+            // 일별 입력 시트 (양식)
+            const templateData = [
+                ['날짜', '시간', '항목', '카테고리', '예산', '실제', '메모'],
+                ['2024-12-17', '08:00', '아침 식사', '식비', '10', '12', '호텔 조식'],
+                ['2024-12-17', '14:00', '택시', '교통', '20', '25', '공항→호텔'],
+            ];
+            const ws2 = XLSX.utils.aoa_to_sheet(templateData);
+            XLSX.utils.book_append_sheet(wb, ws2, '일별입력');
+            
+            XLSX.writeFile(wb, `여행가계부_양식_${tripData.destination}.xlsx`);
+        }
+
+        // 엑셀 업로드
+        function uploadExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    
+                    // 설정 시트 읽기
+                    if (workbook.SheetNames.includes('설정')) {
+                        const settingsSheet = workbook.Sheets['설정'];
+                        const settingsData = XLSX.utils.sheet_to_json(settingsSheet, { header: 1 });
+                        
+                        if (settingsData[2]) tripData.destination = settingsData[2][1] || '여행';
+                        if (settingsData[3]) tripData.startDate = settingsData[3][1];
+                        if (settingsData[4]) tripData.endDate = settingsData[4][1];
+                        if (settingsData[5]) tripData.currency = settingsData[5][1] || '฿';
+                        if (settingsData[6]) tripData.exchangeRate = parseFloat(settingsData[6][1]) || 40;
+                        
+                        // 카테고리 읽기
+                        const categories = [];
+                        for (let i = 10; i < settingsData.length; i++) {
+                            if (settingsData[i] && settingsData[i][0] && settingsData[i][1]) {
+                                categories.push({
+                                    emoji: settingsData[i][0],
+                                    name: settingsData[i][1]
+                                });
+                            }
+                        }
+                        if (categories.length > 0) {
+                            tripData.categories = categories;
+                        }
+                    }
+                    
+                    // 일별입력 시트 읽기
+                    if (workbook.SheetNames.includes('일별입력')) {
+                        const dataSheet = workbook.Sheets['일별입력'];
+                        const rows = XLSX.utils.sheet_to_json(dataSheet);
+                        
+                        const daysMap = {};
+                        
+                        rows.forEach(row => {
+                            const date = row['날짜'];
+                            if (!date) return;
+                            
+                            const dateStr = typeof date === 'number' ? 
+                                XLSX.SSF.format('yyyy-mm-dd', date) : 
+                                date.toString().split('T')[0];
+                            
+                            if (!daysMap[dateStr]) {
+                                daysMap[dateStr] = { date: dateStr, items: [] };
+                            }
+                            
+                            daysMap[dateStr].items.push({
+                                time: row['시간'] || '',
+                                name: row['항목'] || '',
+                                category: row['카테고리'] || tripData.categories[0].name,
+                                budget: parseFloat(row['예산']) || 0,
+                                actual: parseFloat(row['실제']) || 0,
+                                memo: row['메모'] || ''
+                            });
+                        });
+                        
+                        tripData.days = Object.values(daysMap).sort((a, b) => 
+                            new Date(a.date) - new Date(b.date)
+                        );
+                    }
+                    
+                    // UI 업데이트
+                    document.getElementById('tripDestination').value = tripData.destination;
+                    document.getElementById('tripStartDate').value = tripData.startDate;
+                    document.getElementById('tripEndDate').value = tripData.endDate;
+                    document.getElementById('localCurrency').value = tripData.currency;
+                    document.getElementById('exchangeRate').value = tripData.exchangeRate;
+                    
+                    init();
+                    alert('✅ 엑셀 파일을 불러왔습니다!');
+                } catch (error) {
+                    alert('❌ 파일 읽기 오류: ' + error.message);
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // 엑셀 다운로드
+        function downloadExcel() {
+            const wb = XLSX.utils.book_new();
+            
+            // 설정 시트
+            const settingsData = [
+                ['여행 설정'],
+                ['항목', '값'],
+                ['여행지', tripData.destination],
+                ['시작일', tripData.startDate],
+                ['종료일', tripData.endDate],
+                ['통화', tripData.currency],
+                ['환율', tripData.exchangeRate],
+                [],
+                ['카테고리'],
+                ['이모지', '이름'],
+                ...tripData.categories.map(cat => [cat.emoji, cat.name])
+            ];
+            const ws1 = XLSX.utils.aoa_to_sheet(settingsData);
+            XLSX.utils.book_append_sheet(wb, ws1, '설정');
+            
+            // 일별 데이터 시트
+            const dailyData = [['날짜', '시간', '항목', '카테고리', '예산', '실제', '차액', '메모']];
+            
+            tripData.days.forEach(day => {
+                day.items.forEach(item => {
+                    dailyData.push([
+                        day.date,
+                        item.time,
+                        item.name,
+                        item.category,
+                        item.budget,
+                        item.actual,
+                        item.actual - item.budget,
+                        item.memo
+                    ]);
+                });
+            });
+            
+            const ws2 = XLSX.utils.aoa_to_sheet(dailyData);
+            XLSX.utils.book_append_sheet(wb, ws2, '일별입력');
+            
+            // 카테고리별 요약 시트
+            const categoryData = [['카테고리', '예산', '실제', '차액']];
+            const categoryTotals = {};
+            
+            tripData.categories.forEach(cat => {
+                categoryTotals[cat.name] = { budget: 0, actual: 0 };
+            });
+            
+            tripData.days.forEach(day => {
+                day.items.forEach(item => {
+                    const cat = item.category || '기타';
+                    if (!categoryTotals[cat]) {
+                        categoryTotals[cat] = { budget: 0, actual: 0 };
+                    }
+                    categoryTotals[cat].budget += item.budget || 0;
+                    categoryTotals[cat].actual += item.actual || 0;
+                });
+            });
+            
+            Object.keys(categoryTotals).forEach(catName => {
+                const data = categoryTotals[catName];
+                categoryData.push([
+                    catName,
+                    data.budget,
+                    data.actual,
+                    data.actual - data.budget
+                ]);
+            });
+            
+            const ws3 = XLSX.utils.aoa_to_sheet(categoryData);
+            XLSX.utils.book_append_sheet(wb, ws3, '카테고리별');
+            
+            const date = new Date().toISOString().split('T')[0];
+            XLSX.writeFile(wb, `여행가계부_${tripData.destination}_${date}.xlsx`);
+        }
+
+        // 페이지 로드
+        window.onload = init;
+    </script>
+</body>
+</html>

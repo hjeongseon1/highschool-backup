@@ -1,0 +1,2607 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>엑셀 다중파일 통합 분석 도구</title>
+    
+    <!-- SheetJS 라이브러리 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: #2c3e50;
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+        
+        /* 진행 표시줄 */
+        .progress-bar {
+            background: #ecf0f1;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+        }
+        
+        .progress-bar::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 30px;
+            right: 30px;
+            height: 2px;
+            background: #bdc3c7;
+            z-index: 0;
+        }
+        
+        .progress-step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+            cursor: pointer;
+        }
+        
+        .step-circle {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: white;
+            border: 3px solid #bdc3c7;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #7f8c8d;
+            margin-bottom: 8px;
+            transition: all 0.3s;
+        }
+        
+        .progress-step.active .step-circle {
+            background: #3498db;
+            border-color: #3498db;
+            color: white;
+        }
+        
+        .progress-step.completed .step-circle {
+            background: #27ae60;
+            border-color: #27ae60;
+            color: white;
+        }
+        
+        .step-label {
+            font-size: 12px;
+            color: #7f8c8d;
+            white-space: nowrap;
+        }
+        
+        .progress-step.active .step-label {
+            color: #3498db;
+            font-weight: bold;
+        }
+        
+        .progress-step.completed .step-label {
+            color: #27ae60;
+        }
+        
+        /* 단계별 섹션 */
+        .step-content {
+            display: none;
+            padding: 30px;
+            min-height: 400px;
+        }
+        
+        .step-content.active {
+            display: block;
+        }
+        
+        /* Step 1: 파일 업로드 */
+        .upload-area {
+            display: flex;
+            gap: 20px;
+            align-items: start;
+        }
+        
+        .upload-box {
+            flex: 1;
+            border: 2px dashed #95a5a6;
+            border-radius: 8px;
+            padding: 30px;
+            background: #fafafa;
+            text-align: center;
+            transition: all 0.3s;
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        
+        .upload-box.dragover {
+            border-color: #3498db;
+            background: #ecf9ff;
+            transform: scale(1.02);
+        }
+        
+        .upload-box input[type="file"] {
+            display: none;
+        }
+        
+        .upload-label {
+            display: inline-block;
+            padding: 12px 30px;
+            background: #3498db;
+            color: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+            transition: all 0.3s;
+            margin-bottom: 10px;
+        }
+        
+        .upload-label:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(52, 152, 219, 0.3);
+        }
+        
+        .file-list {
+            flex: 1;
+            max-height: 250px;
+            overflow-y: auto;
+            background: #fafafa;
+            border-radius: 8px;
+            padding: 15px;
+            border: 1px solid #ddd;
+        }
+        
+        .file-list h3 {
+            font-size: 16px;
+            margin-bottom: 15px;
+            color: #495057;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .file-count {
+            background: #3498db;
+            color: white;
+            padding: 3px 10px;
+            border-radius: 15px;
+            font-size: 13px;
+        }
+        
+        .file-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            margin-bottom: 5px;
+            background: white;
+            border-radius: 4px;
+            font-size: 13px;
+            transition: all 0.2s;
+            border: 1px solid #e0e0e0;
+        }
+        
+        .file-item:hover {
+            background: #f8f9fa;
+            transform: translateX(5px);
+        }
+        
+        .file-name {
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            margin-right: 10px;
+        }
+        
+        .file-rows {
+            color: #6c757d;
+            font-size: 12px;
+            margin-right: 10px;
+        }
+        
+        .remove-btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 3px 8px;
+            border-radius: 3px;
+            cursor: pointer;
+            font-size: 11px;
+        }
+        
+        .remove-btn:hover {
+            background: #c0392b;
+        }
+        
+        .summary-section {
+            padding: 20px;
+            background: #ecf9ff;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            margin-top: 20px;
+            border-radius: 8px;
+        }
+        
+        .summary-item {
+            text-align: center;
+        }
+        
+        .summary-label {
+            font-size: 13px;
+            color: #6c757d;
+            margin-bottom: 5px;
+        }
+        
+        .summary-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #3498db;
+        }
+        
+        /* Step 2: 시트 선택 */
+        .tabs {
+            background: #f8f9fa;
+            display: flex;
+            flex-wrap: wrap;
+            border-bottom: 3px solid #3498db;
+            padding: 0 20px;
+            gap: 5px;
+        }
+        
+        .tab {
+            padding: 12px 20px;
+            cursor: pointer;
+            border: none;
+            background: none;
+            font-size: 14px;
+            color: #495057;
+            transition: all 0.3s;
+            border-bottom: 3px solid transparent;
+            margin-bottom: -3px;
+            white-space: nowrap;
+        }
+        
+        .tab:hover {
+            color: #3498db;
+            background: rgba(52, 152, 219, 0.05);
+        }
+        
+        .tab.active {
+            color: white;
+            background: #3498db;
+            border-bottom-color: #2980b9;
+            font-weight: bold;
+        }
+        
+        /* 검색 기능 */
+        .search-bar {
+            padding: 15px 20px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #dee2e6;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .search-input {
+            flex: 1;
+            padding: 8px 12px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .search-input:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+        
+        .search-btn {
+            padding: 8px 20px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .search-btn:hover {
+            background: #2980b9;
+        }
+        
+        .search-info {
+            font-size: 13px;
+            color: #6c757d;
+        }
+        
+        /* 테이블 */
+        .table-wrapper {
+            overflow-x: auto;
+            max-height: 500px;
+            overflow-y: auto;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        
+        thead {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        
+        th {
+            background: #34495e;
+            color: white;
+            padding: 12px 8px;
+            text-align: left;
+            font-weight: normal;
+            border: 1px solid #2c3e50;
+            white-space: nowrap;
+            cursor: pointer;
+            user-select: none;
+        }
+        
+        th:hover {
+            background: #2c3e50;
+        }
+        
+        th.sortable::after {
+            content: ' ⇅';
+            opacity: 0.3;
+        }
+        
+        th.sort-asc::after {
+            content: ' ▲';
+            opacity: 1;
+        }
+        
+        th.sort-desc::after {
+            content: ' ▼';
+            opacity: 1;
+        }
+        
+        td {
+            padding: 8px;
+            border: 1px solid #dee2e6;
+            background: white;
+        }
+        
+        tr:nth-child(even) td {
+            background: #f8f9fa;
+        }
+        
+        tr:hover td {
+            background: #e8f4f8;
+        }
+        
+        .highlight {
+            background-color: #fff59d !important;
+            font-weight: bold;
+        }
+        
+        /* Step 3: 필터링 */
+        .filter-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .filter-controls {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: end;
+        }
+        
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 150px;
+        }
+        
+        .filter-group label {
+            font-size: 13px;
+            color: #495057;
+            font-weight: 500;
+        }
+        
+        .filter-group select,
+        .filter-group input {
+            padding: 8px 10px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .filter-btn {
+            padding: 8px 20px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            white-space: nowrap;
+        }
+        
+        .filter-btn:hover {
+            background: #2980b9;
+        }
+        
+        .filter-btn.reset {
+            background: #95a5a6;
+        }
+        
+        .filter-btn.reset:hover {
+            background: #7f8c8d;
+        }
+        
+        .active-filters {
+            margin-top: 15px;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        
+        .filter-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 5px 12px;
+            background: #e8f4f8;
+            border: 1px solid #3498db;
+            border-radius: 20px;
+            font-size: 12px;
+            color: #2c3e50;
+        }
+        
+        .filter-tag button {
+            background: none;
+            border: none;
+            color: #e74c3c;
+            cursor: pointer;
+            font-size: 14px;
+            padding: 0;
+            line-height: 1;
+        }
+        
+        /* 중복 제거 */
+        .duplicate-section {
+            background: #fff9e6;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border: 1px solid #f39c12;
+        }
+        
+        .duplicate-controls {
+            display: flex;
+            gap: 15px;
+            align-items: end;
+            flex-wrap: wrap;
+        }
+        
+        .duplicate-btn {
+            padding: 8px 20px;
+            background: #f39c12;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .duplicate-btn:hover {
+            background: #e67e22;
+        }
+        
+        .duplicate-info {
+            padding: 10px;
+            background: white;
+            border-radius: 4px;
+            font-size: 13px;
+            color: #7f8c8d;
+        }
+        
+        /* Step 4: 통계 */
+        .stats-options {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+        }
+        
+        .stats-column {
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #dee2e6;
+        }
+        
+        .stats-column h4 {
+            font-size: 14px;
+            margin-bottom: 10px;
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 5px;
+        }
+        
+        .stats-column label {
+            display: block;
+            margin: 8px 0;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        
+        .stats-column input[type="checkbox"] {
+            margin-right: 5px;
+        }
+        
+        .calculate-btn {
+            padding: 12px 30px;
+            background: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: bold;
+        }
+        
+        .calculate-btn:hover {
+            background: #229954;
+        }
+        
+        .stats-results {
+            margin-top: 20px;
+        }
+        
+        .stats-table-wrapper {
+            overflow-x: auto;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+        }
+        
+        /* Step 5: 내보내기 */
+        .export-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        
+        .export-card {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 8px;
+            border: 2px solid #dee2e6;
+            text-align: center;
+            transition: all 0.3s;
+        }
+        
+        .export-card:hover {
+            border-color: #3498db;
+            box-shadow: 0 4px 12px rgba(52, 152, 219, 0.2);
+        }
+        
+        .export-card h3 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #2c3e50;
+        }
+        
+        .export-card p {
+            font-size: 13px;
+            color: #7f8c8d;
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+        
+        .export-card button {
+            padding: 12px 30px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+            width: 100%;
+        }
+        
+        .export-card button:hover {
+            background: #2980b9;
+        }
+        
+        /* 버튼 영역 */
+        .button-area {
+            padding: 20px 30px;
+            background: #f8f9fa;
+            border-top: 1px solid #dee2e6;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .btn {
+            padding: 10px 25px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        .btn-prev {
+            background: #95a5a6;
+            color: white;
+        }
+        
+        .btn-prev:hover:not(:disabled) {
+            background: #7f8c8d;
+        }
+        
+        .btn-next {
+            background: #3498db;
+            color: white;
+        }
+        
+        .btn-next:hover:not(:disabled) {
+            background: #2980b9;
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        /* 로딩 */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.7);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+        
+        .loading-overlay.hidden {
+            display: none;
+        }
+        
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 5px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+        
+        /* 파일 미리보기 스타일 */
+        .file-preview-section {
+            margin-top: 30px;
+        }
+        
+        .file-preview-box {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 2px solid #dee2e6;
+        }
+        
+        .preview-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #dee2e6;
+        }
+        
+        .preview-title {
+            font-size: 16px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        
+        .preview-info {
+            background: #fff3cd;
+            padding: 12px 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            border-left: 4px solid #ffc107;
+            font-size: 14px;
+            color: #856404;
+        }
+        
+        .preview-table-wrapper {
+            overflow-x: auto;
+            max-height: 500px;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+        }
+        
+        .preview-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        
+        .preview-table th,
+        .preview-table td {
+            padding: 8px 10px;
+            border: 1px solid #dee2e6;
+            text-align: left;
+            min-width: 80px;
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .preview-table th {
+            background: #e9ecef;
+            font-weight: 600;
+            color: #495057;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        
+        .preview-table tbody tr {
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .preview-table tbody tr:hover {
+            background: #e8f4f8;
+        }
+        
+        .preview-table tbody tr.selected-header {
+            background: #fff59d !important;
+            font-weight: bold;
+        }
+        
+        .preview-table tbody tr.selected-header td {
+            border: 2px solid #fbc02d;
+        }
+        
+        .row-number {
+            background: #f8f9fa !important;
+            font-weight: 600;
+            text-align: center;
+            color: #6c757d;
+            min-width: 50px !important;
+            position: sticky;
+            left: 0;
+            z-index: 5;
+        }
+        
+        .preview-table tbody tr.selected-header .row-number {
+            background: #fff59d !important;
+            color: #f57f17;
+        }
+        
+        /* 컬럼 선택 체크박스 스타일 */
+        .column-selector {
+            margin-top: 15px;
+            padding: 15px;
+            background: #e3f2fd;
+            border-radius: 6px;
+            border: 1px solid #90caf9;
+        }
+        
+        .column-selector-title {
+            font-size: 14px;
+            font-weight: bold;
+            color: #1976d2;
+            margin-bottom: 10px;
+        }
+        
+        .column-checkboxes {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .column-checkbox-item {
+            display: flex;
+            align-items: center;
+            padding: 6px 12px;
+            background: white;
+            border: 1px solid #90caf9;
+            border-radius: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .column-checkbox-item:hover {
+            background: #bbdefb;
+        }
+        
+        .column-checkbox-item input[type="checkbox"] {
+            margin-right: 6px;
+            cursor: pointer;
+            width: 16px;
+            height: 16px;
+        }
+        
+        .column-checkbox-item.unchecked {
+            opacity: 0.5;
+            background: #f5f5f5;
+        }
+        
+        /* 나머지 파일 목록 스타일 */
+        .other-files-section {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 2px solid #dee2e6;
+        }
+        
+        .simple-file-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 15px;
+            margin-bottom: 10px;
+            background: white;
+            border-radius: 6px;
+            border: 1px solid #dee2e6;
+            transition: all 0.2s;
+        }
+        
+        .simple-file-item:hover {
+            background: #f0f8ff;
+            transform: translateX(5px);
+        }
+        
+        .simple-file-item .file-icon {
+            font-size: 20px;
+            margin-right: 10px;
+        }
+        
+        .simple-file-item .file-name {
+            flex: 1;
+            font-size: 14px;
+            color: #2c3e50;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .simple-file-item .file-info {
+            color: #27ae60;
+            font-size: 13px;
+            font-weight: 600;
+            margin-right: 10px;
+        }
+        
+        .simple-file-item .file-header-info {
+            color: #3498db;
+            font-size: 12px;
+            margin-right: 15px;
+        }
+        
+        .remove-btn-small {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 5px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+        
+        .remove-btn-small:hover {
+            background: #c0392b;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 엑셀 다중파일 통합 분석 도구</h1>
+            <p>여러 엑셀 파일을 업로드하여 통합 분석하고 통계를 확인하세요</p>
+        </div>
+        
+        <!-- 진행 표시줄 -->
+        <div class="progress-bar">
+            <div class="progress-step active" data-step="1">
+                <div class="step-circle">1</div>
+                <div class="step-label">파일 업로드</div>
+            </div>
+            <div class="progress-step" data-step="2">
+                <div class="step-circle">2</div>
+                <div class="step-label">데이터 확인</div>
+            </div>
+            <div class="progress-step" data-step="3">
+                <div class="step-circle">3</div>
+                <div class="step-label">필터링</div>
+            </div>
+            <div class="progress-step" data-step="4">
+                <div class="step-circle">4</div>
+                <div class="step-label">통계 분석</div>
+            </div>
+            <div class="progress-step" data-step="5">
+                <div class="step-circle">5</div>
+                <div class="step-label">내보내기</div>
+            </div>
+        </div>
+        
+        <!-- Step 1: 파일 업로드 -->
+        <div id="step1" class="step-content active">
+            <div class="upload-area">
+                <div class="upload-box" id="uploadBox">
+                    <label for="fileInput" class="upload-label">📁 파일 선택</label>
+                    <input type="file" id="fileInput" accept=".xlsx,.xls" multiple>
+                    <p style="color: #7f8c8d; font-size: 14px; margin-top: 10px;">
+                        또는 여기에 파일을 드래그 앤 드롭하세요
+                    </p>
+                    <p style="color: #95a5a6; font-size: 12px; margin-top: 5px;">
+                        지원 형식: .xlsx, .xls
+                    </p>
+                </div>
+                
+                <div class="file-list">
+                    <h3>
+                        업로드된 파일 
+                        <span class="file-count" id="fileCount">0</span>
+                    </h3>
+                    <div id="fileListContainer"></div>
+                </div>
+            </div>
+            
+            <!-- 파일 미리보기 -->
+            <div id="previewSection" class="file-preview-section"></div>
+            
+            <div class="summary-section" id="summarySection" style="display: none;">
+                <div class="summary-item">
+                    <div class="summary-label">총 파일 수</div>
+                    <div class="summary-value" id="totalFiles">0</div>
+                </div>
+                <div class="summary-item">
+                    <div class="summary-label">총 데이터 행 수</div>
+                    <div class="summary-value" id="totalRows">0</div>
+                </div>
+                <div class="summary-item">
+                    <div class="summary-label">총 시트 수</div>
+                    <div class="summary-value" id="totalSheets">0</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Step 2: 데이터 확인 -->
+        <div id="step2" class="step-content">
+            <div class="tabs" id="sheetTabs"></div>
+            
+            <!-- 검색 기능 -->
+            <div class="search-bar">
+                <input type="text" class="search-input" id="searchInput" placeholder="검색어 입력... (Ctrl+F)">
+                <button class="search-btn" onclick="searchData()">🔍 검색</button>
+                <button class="search-btn" onclick="clearSearch()" style="background: #95a5a6;">✕ 초기화</button>
+                <span class="search-info" id="searchInfo"></span>
+            </div>
+            
+            <div class="table-wrapper">
+                <table id="dataTable">
+                    <thead id="tableHead"></thead>
+                    <tbody id="tableBody"></tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Step 3: 필터링 -->
+        <div id="step3" class="step-content">
+            <!-- 중복 제거 -->
+            <div class="duplicate-section">
+                <h3 style="margin-bottom: 15px; color: #e67e22;">🔄 중복 행 제거</h3>
+                <div class="duplicate-controls">
+                    <div class="filter-group">
+                        <label>기준 컬럼</label>
+                        <select id="duplicateColumn">
+                            <option value="">전체 행 비교</option>
+                        </select>
+                    </div>
+                    <button class="duplicate-btn" onclick="findDuplicates()">중복 찾기</button>
+                    <button class="duplicate-btn" onclick="removeDuplicates()">중복 제거</button>
+                </div>
+                <div class="duplicate-info" id="duplicateInfo" style="margin-top: 10px; display: none;"></div>
+            </div>
+            
+            <!-- 필터링 -->
+            <div class="filter-section">
+                <h3 style="margin-bottom: 15px;">🔍 데이터 필터링</h3>
+                <div class="filter-controls">
+                    <div class="filter-group">
+                        <label>컬럼</label>
+                        <select id="filterColumn"></select>
+                    </div>
+                    <div class="filter-group">
+                        <label>조건</label>
+                        <select id="filterCondition">
+                            <option value="equals">같음</option>
+                            <option value="contains">포함</option>
+                            <option value="startswith">시작</option>
+                            <option value="endswith">끝</option>
+                            <option value="gt">초과 (>)</option>
+                            <option value="gte">이상 (≥)</option>
+                            <option value="lt">미만 (<)</option>
+                            <option value="lte">이하 (≤)</option>
+                            <option value="not_equals">같지 않음</option>
+                            <option value="empty">비어있음</option>
+                            <option value="not_empty">비어있지 않음</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label>값</label>
+                        <input type="text" id="filterValue" placeholder="필터 값 입력">
+                    </div>
+                    <button class="filter-btn" onclick="addFilter()">필터 추가</button>
+                    <button class="filter-btn reset" onclick="resetFilters()">전체 초기화</button>
+                </div>
+                <div class="active-filters" id="activeFilters"></div>
+            </div>
+            
+            <div class="table-wrapper">
+                <table id="filterTable">
+                    <thead id="filterTableHead"></thead>
+                    <tbody id="filterTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Step 4: 통계 분석 -->
+        <div id="step4" class="step-content">
+            <div class="stats-options">
+                <h3 style="margin-bottom: 15px;">📈 통계 분석 옵션 선택</h3>
+                <p style="margin-bottom: 15px; color: #7f8c8d; font-size: 13px;">
+                    각 컬럼별로 원하는 통계 항목을 선택하세요
+                </p>
+                <div class="stats-grid" id="statsOptionsGrid"></div>
+                <div style="text-align: center; margin-top: 20px;">
+                    <button class="calculate-btn" onclick="calculateStats()">✨ 통계 계산하기</button>
+                </div>
+            </div>
+            
+            <div class="stats-results" id="statsResults" style="display: none;">
+                <h3 style="margin-bottom: 15px;">📊 통계 결과</h3>
+                <div class="stats-table-wrapper">
+                    <table id="statsTable">
+                        <thead id="statsTableHead"></thead>
+                        <tbody id="statsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Step 5: 내보내기 -->
+        <div id="step5" class="step-content">
+            <h3 style="margin-bottom: 20px; text-align: center;">💾 데이터 내보내기</h3>
+            <div class="export-section">
+                <div class="export-card">
+                    <h3>🗂️ 통합 데이터</h3>
+                    <p>모든 파일을 하나로 합친 전체 데이터<br>(파일명 포함, 선택한 컬럼만)</p>
+                    <button onclick="exportIntegratedExcel()">통합 데이터 다운로드</button>
+                </div>
+                
+                <div class="export-card">
+                    <h3>📊 통계 결과</h3>
+                    <p>각 컬럼별 통계 분석 결과<br>(합계, 평균, 빈도 등)</p>
+                    <button onclick="exportStatsExcel()">통계 결과 다운로드</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 버튼 영역 -->
+        <div class="button-area">
+            <button class="btn btn-prev" id="prevBtn" onclick="prevStep()" disabled>← 이전</button>
+            <button class="btn btn-next" id="nextBtn" onclick="nextStep()">다음 →</button>
+        </div>
+    </div>
+    
+    <!-- 로딩 오버레이 -->
+    <div id="loadingOverlay" class="loading-overlay hidden">
+        <div class="loading-spinner"></div>
+    </div>
+    
+    <script>
+        let currentStep = 1;
+        let uploadedFiles = [];
+        let integratedData = {};
+        let originalHeaders = {};
+        let filteredData = {};
+        let currentSheet = '';
+        let activeFilters = [];
+        let sortState = {}; // {columnIndex: 'asc'|'desc'}
+        let searchResults = [];
+        let currentSearchIndex = -1;
+        
+        // 통계 관련 전역 변수
+        window.columnStatsOptions = {};
+        window.calculatedStats = {};
+        
+        // 단계 이동
+        function nextStep() {
+            if (currentStep === 1 && uploadedFiles.length === 0) {
+                alert('파일을 먼저 업로드해주세요.');
+                return;
+            }
+            
+            if (currentStep < 5) {
+                currentStep++;
+                updateStep();
+            }
+        }
+        
+        function prevStep() {
+            if (currentStep > 1) {
+                currentStep--;
+                updateStep();
+            }
+        }
+        
+        function updateStep() {
+            // 모든 단계 숨기기
+            document.querySelectorAll('.step-content').forEach(el => {
+                el.classList.remove('active');
+            });
+            
+            // 현재 단계 보이기
+            document.getElementById(`step${currentStep}`).classList.add('active');
+            
+            // 진행 표시줄 업데이트
+            document.querySelectorAll('.progress-step').forEach((el, idx) => {
+                const step = idx + 1;
+                el.classList.remove('active', 'completed');
+                if (step < currentStep) {
+                    el.classList.add('completed');
+                } else if (step === currentStep) {
+                    el.classList.add('active');
+                }
+            });
+            
+            // 버튼 상태 업데이트
+            document.getElementById('prevBtn').disabled = currentStep === 1;
+            document.getElementById('nextBtn').disabled = currentStep === 5;
+            
+            // 단계별 초기화
+            if (currentStep === 2) {
+                integrateAllData();
+                displaySheetTabs();
+            } else if (currentStep === 3) {
+                displayFilteredData();
+                updateFilterColumn();
+                updateDuplicateColumn();
+            } else if (currentStep === 4) {
+                displayStatsOptions();
+            }
+        }
+        
+        // 진행 표시줄 클릭으로 단계 이동
+        document.querySelectorAll('.progress-step').forEach(el => {
+            el.addEventListener('click', function() {
+                const step = parseInt(this.dataset.step);
+                if (step === 1 || (step <= currentStep + 1 && uploadedFiles.length > 0)) {
+                    currentStep = step;
+                    updateStep();
+                }
+            });
+        });
+        
+        // 파일 업로드
+        const fileInput = document.getElementById('fileInput');
+        const uploadBox = document.getElementById('uploadBox');
+        
+        fileInput.addEventListener('change', handleFiles);
+        
+        uploadBox.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadBox.classList.add('dragover');
+        });
+        
+        uploadBox.addEventListener('dragleave', () => {
+            uploadBox.classList.remove('dragover');
+        });
+        
+        uploadBox.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadBox.classList.remove('dragover');
+            const files = Array.from(e.dataTransfer.files).filter(f => 
+                f.name.endsWith('.xlsx') || f.name.endsWith('.xls')
+            );
+            if (files.length > 0) {
+                handleFiles({ target: { files } });
+            }
+        });
+        
+        async function handleFiles(e) {
+            showLoading();
+            const files = Array.from(e.target.files);
+            
+            for (const file of files) {
+                try {
+                    const data = await file.arrayBuffer();
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    
+                    // 첫 번째 시트의 원본 데이터 읽기
+                    const firstSheetName = workbook.SheetNames[0];
+                    const sheet = workbook.Sheets[firstSheetName];
+                    const rawData = XLSX.utils.sheet_to_json(sheet, { 
+                        header: 1, 
+                        defval: '',
+                        raw: false
+                    });
+                    
+                    // 병합된 셀 처리
+                    const processedData = processMergedCells(rawData);
+                    
+                    // 자동 헤더 감지
+                    const detectedHeaderRow = autoDetectHeaderRow(processedData);
+                    
+                    // 선택된 컬럼 (기본적으로 모두 선택)
+                    const selectedColumns = processedData[detectedHeaderRow] ? 
+                        Array(processedData[detectedHeaderRow].length).fill(true) : [];
+                    
+                    uploadedFiles.push({
+                        name: file.name,
+                        workbook: workbook,
+                        rawData: processedData,
+                        headerRow: detectedHeaderRow,
+                        headerContent: processedData[detectedHeaderRow] || [], // 헤더 내용 저장
+                        selectedColumns: selectedColumns,
+                        sheetName: firstSheetName
+                    });
+                } catch (error) {
+                    console.error('파일 읽기 오류:', file.name, error);
+                    alert(`파일 읽기 실패: ${file.name}`);
+                }
+            }
+            
+            updateFileList();
+            displayAllPreviews();
+            updateSummary();
+            hideLoading();
+            
+            // 파일 입력 초기화
+            e.target.value = '';
+        }
+        
+        // 병합된 셀 처리 (빈 셀은 왼쪽 값으로 채우기)
+        function processMergedCells(data) {
+            return data.map(row => {
+                const newRow = [...row];
+                let lastValue = '';
+                
+                for (let i = 0; i < newRow.length; i++) {
+                    if (newRow[i] === '' || newRow[i] === null || newRow[i] === undefined) {
+                        newRow[i] = lastValue;
+                    } else {
+                        lastValue = newRow[i];
+                    }
+                }
+                
+                return newRow;
+            });
+        }
+        
+        // 자동 헤더 행 감지
+        function autoDetectHeaderRow(data) {
+            if (data.length === 0) return 0;
+            
+            let maxNonEmptyCount = 0;
+            let headerRow = 0;
+            
+            // 처음 20행 중에서 가장 많은 비어있지 않은 셀을 가진 행 찾기
+            const checkRows = Math.min(20, data.length);
+            
+            for (let i = 0; i < checkRows; i++) {
+                const row = data[i];
+                const nonEmptyCount = row.filter(cell => 
+                    cell !== '' && cell !== null && cell !== undefined && String(cell).trim() !== ''
+                ).length;
+                
+                // 최소 3개 이상의 비어있지 않은 셀이 있어야 함
+                if (nonEmptyCount > maxNonEmptyCount && nonEmptyCount >= 3) {
+                    maxNonEmptyCount = nonEmptyCount;
+                    headerRow = i;
+                }
+            }
+            
+            return headerRow;
+        }
+        
+        // 모든 파일 미리보기 표시
+        function displayAllPreviews() {
+            const section = document.getElementById('previewSection');
+            
+            if (uploadedFiles.length === 0) {
+                section.innerHTML = '';
+                return;
+            }
+            
+            let html = '';
+            
+            // 첫 번째 파일만 상세 미리보기
+            html += createPreviewHTML(uploadedFiles[0], 0);
+            
+            // 나머지 파일들은 간단하게
+            if (uploadedFiles.length > 1) {
+                html += '<div class="other-files-section">';
+                html += '<h3 style="color: #2c3e50; margin-bottom: 15px;">📁 나머지 파일 (헤더 자동 매칭)</h3>';
+                html += '<p style="color: #6c757d; font-size: 13px; margin-bottom: 15px;">💡 첫 번째 파일의 헤더와 동일한 내용을 각 파일에서 자동으로 찾아 적용합니다</p>';
+                
+                for (let i = 1; i < uploadedFiles.length; i++) {
+                    const file = uploadedFiles[i];
+                    const rowCount = file.rawData ? file.rawData.length : 0;
+                    const dataRows = file.headerRow !== undefined ? rowCount - file.headerRow - 1 : rowCount;
+                    const headerInfo = file.headerRow !== undefined ? `${file.headerRow + 1}행이 헤더` : '헤더 미지정';
+                    
+                    html += `
+                        <div class="simple-file-item">
+                            <span class="file-icon">📄</span>
+                            <span class="file-name">${escapeHtml(file.name)}</span>
+                            <span class="file-info">✓ ${Math.max(0, dataRows).toLocaleString()}개 데이터 행</span>
+                            <span class="file-header-info">(${headerInfo})</span>
+                            <button class="remove-btn-small" onclick="removeFile(${i})">삭제</button>
+                        </div>
+                    `;
+                }
+                
+                html += '</div>';
+            }
+            
+            section.innerHTML = html;
+        }
+        
+        // 개별 파일 미리보기 HTML 생성
+        function createPreviewHTML(file, fileIdx) {
+            const maxRows = 30;
+            const displayData = file.rawData.slice(0, maxRows);
+            const maxCols = Math.max(...displayData.map(row => row.length));
+            
+            let tableHTML = `
+                <div class="file-preview-box">
+                    <div class="preview-header">
+                        <div class="preview-title">📄 ${escapeHtml(file.name)} <span style="background: #ffc107; color: #856404; padding: 3px 10px; border-radius: 12px; font-size: 12px; margin-left: 10px;">⭐ 기준 파일</span></div>
+                    </div>
+                    
+                    <div class="preview-info">
+                        💡 <strong>제목이 있는 줄을 클릭</strong>해주세요 (연번, 시도, 직급 같은 컬럼명이 있는 줄)<br>
+                        ℹ️ 이 설정이 모든 파일에 적용됩니다
+                        ${file.rawData.length > maxRows ? `<br>※ 처음 ${maxRows}개 행만 표시됩니다` : ''}
+                    </div>
+                    
+                    <div class="preview-table-wrapper">
+                        <table class="preview-table">
+                            <thead>
+                                <tr>
+                                    <th class="row-number">행</th>
+                                    ${Array(maxCols).fill(0).map((_, i) => `<th>열 ${i+1}</th>`).join('')}
+                                </tr>
+                            </thead>
+                            <tbody>
+            `;
+            
+            displayData.forEach((row, rowIdx) => {
+                const isSelected = rowIdx === file.headerRow;
+                const rowClass = isSelected ? 'selected-header' : '';
+                
+                tableHTML += `<tr class="${rowClass}" onclick="selectHeaderRow(${fileIdx}, ${rowIdx})">`;
+                tableHTML += `<td class="row-number">${rowIdx + 1}</td>`;
+                
+                for (let colIdx = 0; colIdx < maxCols; colIdx++) {
+                    const cell = row[colIdx] || '';
+                    tableHTML += `<td title="${escapeHtml(cell)}">${escapeHtml(cell)}</td>`;
+                }
+                
+                tableHTML += '</tr>';
+            });
+            
+            tableHTML += `
+                            </tbody>
+                        </table>
+                    </div>
+            `;
+            
+            // 헤더가 선택된 경우 컬럼 선택 체크박스 표시
+            if (file.headerRow !== undefined && file.rawData[file.headerRow]) {
+                const headers = file.rawData[file.headerRow];
+                tableHTML += `
+                    <div class="column-selector">
+                        <div class="column-selector-title">
+                            ✅ 통합할 컬럼을 선택하세요 (필요없는 컬럼은 체크 해제)
+                        </div>
+                        <div class="column-checkboxes">
+                `;
+                
+                headers.forEach((header, colIdx) => {
+                    const isChecked = file.selectedColumns[colIdx];
+                    const checkedAttr = isChecked ? 'checked' : '';
+                    const itemClass = isChecked ? '' : 'unchecked';
+                    
+                    tableHTML += `
+                        <label class="column-checkbox-item ${itemClass}">
+                            <input type="checkbox" 
+                                   ${checkedAttr} 
+                                   onchange="toggleColumn(${fileIdx}, ${colIdx}, this.checked)">
+                            ${escapeHtml(header) || `열 ${colIdx + 1}`}
+                        </label>
+                    `;
+                });
+                
+                tableHTML += `
+                        </div>
+                    </div>
+                `;
+            }
+            
+            tableHTML += `</div>`;
+            
+            return tableHTML;
+        }
+        
+        // 헤더 행 선택 (나머지 파일들은 헤더 내용으로 자동 매칭)
+        function selectHeaderRow(fileIdx, rowIdx) {
+            // 첫 번째 파일의 헤더 행 설정
+            uploadedFiles[0].headerRow = rowIdx;
+            const baseHeaders = uploadedFiles[0].rawData[rowIdx];
+            uploadedFiles[0].headerContent = baseHeaders;
+            
+            // 새 헤더에 맞춰 selectedColumns 재설정
+            uploadedFiles[0].selectedColumns = Array(baseHeaders.length).fill(true);
+            
+            // 나머지 파일들은 동일한 헤더 내용을 찾아서 매칭
+            for (let i = 1; i < uploadedFiles.length; i++) {
+                const file = uploadedFiles[i];
+                const matchedRow = findMatchingHeaderRow(file.rawData, baseHeaders);
+                
+                if (matchedRow !== -1) {
+                    file.headerRow = matchedRow;
+                    file.headerContent = file.rawData[matchedRow];
+                    file.selectedColumns = Array(baseHeaders.length).fill(true);
+                } else {
+                    // 매칭 실패 시 자동 감지된 행 유지
+                    console.warn(`${file.name}: 헤더 매칭 실패, 자동 감지된 행 사용`);
+                }
+            }
+            
+            displayAllPreviews();
+        }
+        
+        // 헤더 내용으로 매칭되는 행 찾기
+        function findMatchingHeaderRow(data, targetHeaders) {
+            // 처음 30행 내에서 검색
+            const searchRange = Math.min(30, data.length);
+            
+            for (let rowIdx = 0; rowIdx < searchRange; rowIdx++) {
+                const row = data[rowIdx];
+                
+                // 최소 3개 이상의 컬럼이 일치하는지 확인
+                let matchCount = 0;
+                const minMatches = Math.min(3, targetHeaders.length);
+                
+                for (let colIdx = 0; colIdx < Math.min(row.length, targetHeaders.length); colIdx++) {
+                    const cellA = String(row[colIdx]).trim().toLowerCase();
+                    const cellB = String(targetHeaders[colIdx]).trim().toLowerCase();
+                    
+                    if (cellA && cellB && cellA === cellB) {
+                        matchCount++;
+                    }
+                }
+                
+                // 70% 이상 일치하면 같은 헤더로 판단
+                const matchRate = matchCount / targetHeaders.filter(h => h && String(h).trim()).length;
+                if (matchRate >= 0.7 && matchCount >= minMatches) {
+                    return rowIdx;
+                }
+            }
+            
+            return -1; // 매칭 실패
+        }
+        
+        // 컬럼 토글 (모든 파일에 적용)
+        function toggleColumn(fileIdx, colIdx, checked) {
+            // 모든 파일에 동일하게 적용
+            uploadedFiles.forEach(file => {
+                file.selectedColumns[colIdx] = checked;
+            });
+            
+            // 체크박스 스타일 업데이트
+            const labels = document.querySelectorAll('.column-checkbox-item');
+            labels.forEach(label => {
+                const checkbox = label.querySelector('input[type="checkbox"]');
+                if (checkbox && !checkbox.checked) {
+                    label.classList.add('unchecked');
+                } else {
+                    label.classList.remove('unchecked');
+                }
+            });
+        }
+        
+        function updateFileList() {
+            const container = document.getElementById('fileListContainer');
+            const count = document.getElementById('fileCount');
+            
+            container.innerHTML = uploadedFiles.map((file, idx) => {
+                const rowCount = file.rawData ? file.rawData.length : (file.rows || 0);
+                return `
+                    <div class="file-item">
+                        <span class="file-name" title="${file.name}">${file.name}</span>
+                        <span class="file-rows">✓ ${rowCount}행</span>
+                        <button class="remove-btn" onclick="removeFile(${idx})">삭제</button>
+                    </div>
+                `;
+            }).join('');
+            
+            count.textContent = uploadedFiles.length;
+        }
+        
+        function removeFile(idx) {
+            uploadedFiles.splice(idx, 1);
+            updateFileList();
+            displayAllPreviews();
+            updateSummary();
+        }
+        
+        function updateSummary() {
+            const summarySection = document.getElementById('summarySection');
+            
+            if (uploadedFiles.length === 0) {
+                summarySection.style.display = 'none';
+                return;
+            }
+            
+            summarySection.style.display = 'flex';
+            
+            let totalRows = 0;
+            let totalSheets = 0;
+            
+            uploadedFiles.forEach(file => {
+                if (file.rawData) {
+                    // 헤더 제외한 데이터 행 수
+                    const dataRows = file.rawData.length - file.headerRow - 1;
+                    totalRows += Math.max(0, dataRows);
+                } else if (file.rows) {
+                    totalRows += file.rows;
+                }
+                
+                if (file.workbook) {
+                    totalSheets += file.workbook.SheetNames.length;
+                }
+            });
+            
+            document.getElementById('totalFiles').textContent = uploadedFiles.length;
+            document.getElementById('totalRows').textContent = totalRows.toLocaleString();
+            document.getElementById('totalSheets').textContent = totalSheets;
+        }
+        
+        // 의미있는 데이터가 있는 행인지 판별
+        function isValidDataRow(row, selectedIndices) {
+            if (!row || row.length === 0) return false;
+            
+            // 선택된 컬럼들 중에서 체크
+            const selectedCells = selectedIndices.map(idx => row[idx]);
+            
+            // 비어있지 않은 셀 개수 세기
+            let nonEmptyCount = 0;
+            let totalCount = selectedCells.length;
+            
+            for (const cell of selectedCells) {
+                const cellStr = String(cell).trim();
+                if (cellStr !== '' && cellStr !== null && cellStr !== undefined) {
+                    nonEmptyCount++;
+                }
+            }
+            
+            // 조건 1: 최소 30% 이상의 셀이 채워져 있어야 함
+            const fillRate = nonEmptyCount / totalCount;
+            if (fillRate < 0.3) return false;
+            
+            // 조건 2: 첫 번째 셀만 있고 나머지가 거의 비어있는 경우 제외
+            // (예: 연번만 있고 나머지 빈 행)
+            const firstCellOnly = nonEmptyCount === 1 && String(row[selectedIndices[0]]).trim() !== '';
+            if (firstCellOnly) return false;
+            
+            // 조건 3: 모든 셀이 동일한 값인 경우 제외 (예: 2, 2, 2, 2...)
+            const uniqueValues = new Set(selectedCells.map(c => String(c).trim()).filter(c => c));
+            if (uniqueValues.size === 1 && nonEmptyCount > 2) return false;
+            
+            return true;
+        }
+        
+        function integrateAllData() {
+            if (uploadedFiles.length === 0) {
+                integratedData = {};
+                filteredData = {};
+                return;
+            }
+            
+            const sheetMap = {};
+            
+            uploadedFiles.forEach(file => {
+                const sheetName = file.sheetName;
+                
+                if (!sheetMap[sheetName]) {
+                    sheetMap[sheetName] = [];
+                }
+                
+                // 선택된 헤더 행과 그 아래 데이터만 추출
+                const headerRow = file.headerRow;
+                const fullHeaders = file.rawData[headerRow] || [];
+                
+                // 체크된 컬럼만 선택
+                const selectedIndices = [];
+                const headers = [];
+                file.selectedColumns.forEach((isSelected, idx) => {
+                    if (isSelected) {
+                        selectedIndices.push(idx);
+                        headers.push(fullHeaders[idx] || `열${idx+1}`);
+                    }
+                });
+                
+                // 선택된 컬럼만으로 데이터 추출
+                const dataRows = [];
+                
+                // 헤더 다음 행부터 데이터 추출
+                for (let i = headerRow + 1; i < file.rawData.length; i++) {
+                    const fullRow = file.rawData[i];
+                    
+                    // 의미있는 데이터가 있는지 확인
+                    if (isValidDataRow(fullRow, selectedIndices)) {
+                        // 선택된 컬럼만 추출
+                        const row = selectedIndices.map(idx => fullRow[idx] || '');
+                        dataRows.push(row);
+                    }
+                }
+                
+                sheetMap[sheetName].push({
+                    fileName: file.name,
+                    headers: headers,
+                    data: dataRows
+                });
+            });
+            
+            // 시트별로 통합
+            integratedData = {};
+            originalHeaders = {};
+            
+            Object.entries(sheetMap).forEach(([sheetName, fileDataArray]) => {
+                // 첫 번째 파일의 헤더를 기준으로 사용
+                const headers = fileDataArray[0].headers;
+                originalHeaders[sheetName] = [...headers];
+                
+                const newHeaders = ['파일명', ...headers];
+                const allRows = [newHeaders];
+                
+                fileDataArray.forEach(({ fileName, data }) => {
+                    data.forEach(row => {
+                        // 각 행 앞에 파일명 추가
+                        allRows.push([fileName, ...row]);
+                    });
+                });
+                
+                integratedData[sheetName] = allRows;
+            });
+            
+            // 여러 시트가 있으면 통합 시트 생성
+            if (Object.keys(sheetMap).length > 1) {
+                const firstSheet = Object.keys(integratedData)[0];
+                const firstHeaders = integratedData[firstSheet][0].slice(1); // 파일명 제외
+                
+                const allData = [['파일명', '시트명', ...firstHeaders]];
+                
+                Object.entries(integratedData).forEach(([sheetName, data]) => {
+                    data.slice(1).forEach(row => {
+                        allData.push([row[0], sheetName, ...row.slice(1)]);
+                    });
+                });
+                
+                integratedData['📊 통합 시트'] = allData;
+            }
+            
+            filteredData = JSON.parse(JSON.stringify(integratedData));
+        }
+        
+        // 시트 탭 표시
+        function displaySheetTabs() {
+            const tabsContainer = document.getElementById('sheetTabs');
+            const sheets = Object.keys(integratedData);
+            
+            if (sheets.length === 0) {
+                tabsContainer.innerHTML = '<p style="padding: 20px; color: #7f8c8d;">데이터가 없습니다.</p>';
+                return;
+            }
+            
+            currentSheet = currentSheet || sheets[0];
+            
+            tabsContainer.innerHTML = sheets.map(sheet => `
+                <button class="tab ${sheet === currentSheet ? 'active' : ''}" 
+                        onclick="selectSheet('${sheet}')">
+                    ${sheet} (${(integratedData[sheet].length - 1).toLocaleString()}행)
+                </button>
+            `).join('');
+            
+            displayTableData();
+        }
+        
+        function selectSheet(sheetName) {
+            currentSheet = sheetName;
+            sortState = {};
+            clearSearch();
+            displaySheetTabs();
+        }
+        
+        // 테이블 표시
+        function displayTableData() {
+            const data = filteredData[currentSheet] || [];
+            if (data.length === 0) return;
+            
+            const thead = document.getElementById('tableHead');
+            const tbody = document.getElementById('tableBody');
+            
+            // 헤더
+            thead.innerHTML = `<tr>${data[0].map((header, idx) => 
+                `<th class="sortable" onclick="sortTable(${idx})">${escapeHtml(header)}</th>`
+            ).join('')}</tr>`;
+            
+            // 데이터
+            tbody.innerHTML = data.slice(1).map(row => 
+                `<tr>${row.map(cell => 
+                    `<td>${escapeHtml(cell)}</td>`
+                ).join('')}</tr>`
+            ).join('');
+        }
+        
+        // 정렬 기능
+        function sortTable(columnIndex) {
+            const data = filteredData[currentSheet];
+            if (!data || data.length < 2) return;
+            
+            const currentSort = sortState[columnIndex];
+            const newSort = currentSort === 'asc' ? 'desc' : 'asc';
+            sortState = { [columnIndex]: newSort };
+            
+            const header = data[0];
+            const rows = data.slice(1);
+            
+            rows.sort((a, b) => {
+                let aVal = a[columnIndex];
+                let bVal = b[columnIndex];
+                
+                // 숫자 판별
+                const aNum = parseFloat(aVal);
+                const bNum = parseFloat(bVal);
+                
+                if (!isNaN(aNum) && !isNaN(bNum)) {
+                    return newSort === 'asc' ? aNum - bNum : bNum - aNum;
+                }
+                
+                // 문자열 비교
+                aVal = String(aVal).toLowerCase();
+                bVal = String(bVal).toLowerCase();
+                
+                if (newSort === 'asc') {
+                    return aVal.localeCompare(bVal, 'ko');
+                } else {
+                    return bVal.localeCompare(aVal, 'ko');
+                }
+            });
+            
+            filteredData[currentSheet] = [header, ...rows];
+            
+            // 헤더 정렬 표시 업데이트
+            document.querySelectorAll('#tableHead th').forEach((th, idx) => {
+                th.classList.remove('sort-asc', 'sort-desc');
+                if (idx === columnIndex) {
+                    th.classList.add(`sort-${newSort}`);
+                }
+            });
+            
+            displayTableData();
+        }
+        
+        // 검색 기능
+        document.getElementById('searchInput').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                searchData();
+            }
+        });
+        
+        // Ctrl+F 단축키
+        document.addEventListener('keydown', function(e) {
+            if (e.ctrlKey && e.key === 'f') {
+                e.preventDefault();
+                document.getElementById('searchInput').focus();
+            }
+        });
+        
+        function searchData() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
+            if (!searchTerm) {
+                alert('검색어를 입력하세요.');
+                return;
+            }
+            
+            clearSearch();
+            
+            const tbody = document.getElementById('tableBody');
+            const rows = tbody.getElementsByTagName('tr');
+            searchResults = [];
+            
+            for (let i = 0; i < rows.length; i++) {
+                const cells = rows[i].getElementsByTagName('td');
+                for (let j = 0; j < cells.length; j++) {
+                    const cellText = cells[j].textContent.toLowerCase();
+                    if (cellText.includes(searchTerm)) {
+                        cells[j].classList.add('highlight');
+                        searchResults.push({ row: i, cell: j });
+                    }
+                }
+            }
+            
+            if (searchResults.length > 0) {
+                currentSearchIndex = 0;
+                scrollToSearchResult(0);
+                document.getElementById('searchInfo').textContent = 
+                    `${searchResults.length}개 결과 찾음`;
+            } else {
+                document.getElementById('searchInfo').textContent = '검색 결과 없음';
+            }
+        }
+        
+        function scrollToSearchResult(index) {
+            if (searchResults.length === 0) return;
+            
+            const result = searchResults[index];
+            const tbody = document.getElementById('tableBody');
+            const rows = tbody.getElementsByTagName('tr');
+            
+            if (rows[result.row]) {
+                rows[result.row].scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+        
+        function clearSearch() {
+            document.querySelectorAll('.highlight').forEach(el => {
+                el.classList.remove('highlight');
+            });
+            searchResults = [];
+            currentSearchIndex = -1;
+            document.getElementById('searchInfo').textContent = '';
+        }
+        
+        // 필터링 섹션
+        function displayFilteredData() {
+            const data = filteredData[currentSheet] || [];
+            if (data.length === 0) return;
+            
+            const thead = document.getElementById('filterTableHead');
+            const tbody = document.getElementById('filterTableBody');
+            
+            thead.innerHTML = `<tr>${data[0].map(header => 
+                `<th>${escapeHtml(header)}</th>`
+            ).join('')}</tr>`;
+            
+            tbody.innerHTML = data.slice(1).map(row => 
+                `<tr>${row.map(cell => 
+                    `<td>${escapeHtml(cell)}</td>`
+                ).join('')}</tr>`
+            ).join('');
+        }
+        
+        function updateFilterColumn() {
+            const data = filteredData[currentSheet];
+            if (!data || data.length === 0) return;
+            
+            const select = document.getElementById('filterColumn');
+            select.innerHTML = data[0].map((header, idx) => 
+                `<option value="${idx}">${header}</option>`
+            ).join('');
+        }
+        
+        function addFilter() {
+            const columnIdx = parseInt(document.getElementById('filterColumn').value);
+            const condition = document.getElementById('filterCondition').value;
+            const value = document.getElementById('filterValue').value;
+            
+            const columnName = filteredData[currentSheet][0][columnIdx];
+            
+            activeFilters.push({ columnIdx, columnName, condition, value });
+            applyFilters();
+            displayActiveFilters();
+        }
+        
+        function applyFilters() {
+            const originalData = integratedData[currentSheet];
+            if (!originalData) return;
+            
+            let filtered = [originalData[0]];
+            
+            for (let i = 1; i < originalData.length; i++) {
+                const row = originalData[i];
+                let include = true;
+                
+                for (const filter of activeFilters) {
+                    const cellValue = String(row[filter.columnIdx]).toLowerCase();
+                    const filterValue = filter.value.toLowerCase();
+                    
+                    switch (filter.condition) {
+                        case 'equals':
+                            if (cellValue !== filterValue) include = false;
+                            break;
+                        case 'contains':
+                            if (!cellValue.includes(filterValue)) include = false;
+                            break;
+                        case 'startswith':
+                            if (!cellValue.startsWith(filterValue)) include = false;
+                            break;
+                        case 'endswith':
+                            if (!cellValue.endsWith(filterValue)) include = false;
+                            break;
+                        case 'gt':
+                            if (parseFloat(cellValue) <= parseFloat(filterValue)) include = false;
+                            break;
+                        case 'gte':
+                            if (parseFloat(cellValue) < parseFloat(filterValue)) include = false;
+                            break;
+                        case 'lt':
+                            if (parseFloat(cellValue) >= parseFloat(filterValue)) include = false;
+                            break;
+                        case 'lte':
+                            if (parseFloat(cellValue) > parseFloat(filterValue)) include = false;
+                            break;
+                        case 'not_equals':
+                            if (cellValue === filterValue) include = false;
+                            break;
+                        case 'empty':
+                            if (cellValue.trim() !== '') include = false;
+                            break;
+                        case 'not_empty':
+                            if (cellValue.trim() === '') include = false;
+                            break;
+                    }
+                    
+                    if (!include) break;
+                }
+                
+                if (include) {
+                    filtered.push(row);
+                }
+            }
+            
+            filteredData[currentSheet] = filtered;
+            displayFilteredData();
+        }
+        
+        function displayActiveFilters() {
+            const container = document.getElementById('activeFilters');
+            container.innerHTML = activeFilters.map((filter, idx) => `
+                <div class="filter-tag">
+                    ${filter.columnName} ${getConditionLabel(filter.condition)} "${filter.value}"
+                    <button onclick="removeFilter(${idx})">✕</button>
+                </div>
+            `).join('');
+        }
+        
+        function removeFilter(idx) {
+            activeFilters.splice(idx, 1);
+            filteredData = JSON.parse(JSON.stringify(integratedData));
+            applyFilters();
+            displayActiveFilters();
+        }
+        
+        function resetFilters() {
+            activeFilters = [];
+            filteredData = JSON.parse(JSON.stringify(integratedData));
+            displayFilteredData();
+            displayActiveFilters();
+            document.getElementById('duplicateInfo').style.display = 'none';
+        }
+        
+        function getConditionLabel(condition) {
+            const labels = {
+                'equals': '=',
+                'contains': '포함',
+                'startswith': '시작',
+                'endswith': '끝',
+                'gt': '>',
+                'gte': '≥',
+                'lt': '<',
+                'lte': '≤',
+                'not_equals': '≠',
+                'empty': '비어있음',
+                'not_empty': '비어있지 않음'
+            };
+            return labels[condition] || condition;
+        }
+        
+        // 중복 제거 기능
+        function updateDuplicateColumn() {
+            const data = filteredData[currentSheet];
+            if (!data || data.length === 0) return;
+            
+            const select = document.getElementById('duplicateColumn');
+            select.innerHTML = '<option value="">전체 행 비교</option>' + 
+                data[0].map((header, idx) => 
+                    `<option value="${idx}">${header}</option>`
+                ).join('');
+        }
+        
+        function findDuplicates() {
+            const data = filteredData[currentSheet];
+            if (!data || data.length < 2) {
+                alert('데이터가 없습니다.');
+                return;
+            }
+            
+            const columnIdx = document.getElementById('duplicateColumn').value;
+            const seen = new Set();
+            let duplicateCount = 0;
+            
+            if (columnIdx === '') {
+                // 전체 행 비교
+                for (let i = 1; i < data.length; i++) {
+                    const rowKey = data[i].join('|');
+                    if (seen.has(rowKey)) {
+                        duplicateCount++;
+                    } else {
+                        seen.add(rowKey);
+                    }
+                }
+            } else {
+                // 특정 컬럼 비교
+                const idx = parseInt(columnIdx);
+                for (let i = 1; i < data.length; i++) {
+                    const value = data[i][idx];
+                    if (seen.has(value)) {
+                        duplicateCount++;
+                    } else {
+                        seen.add(value);
+                    }
+                }
+            }
+            
+            const info = document.getElementById('duplicateInfo');
+            info.style.display = 'block';
+            info.textContent = `중복 행: ${duplicateCount}개 발견됨 (전체 ${data.length - 1}행 중)`;
+        }
+        
+        function removeDuplicates() {
+            const data = filteredData[currentSheet];
+            if (!data || data.length < 2) {
+                alert('데이터가 없습니다.');
+                return;
+            }
+            
+            const columnIdx = document.getElementById('duplicateColumn').value;
+            const seen = new Set();
+            const uniqueRows = [data[0]];
+            let removedCount = 0;
+            
+            if (columnIdx === '') {
+                // 전체 행 비교
+                for (let i = 1; i < data.length; i++) {
+                    const rowKey = data[i].join('|');
+                    if (!seen.has(rowKey)) {
+                        seen.add(rowKey);
+                        uniqueRows.push(data[i]);
+                    } else {
+                        removedCount++;
+                    }
+                }
+            } else {
+                // 특정 컬럼 비교
+                const idx = parseInt(columnIdx);
+                for (let i = 1; i < data.length; i++) {
+                    const value = data[i][idx];
+                    if (!seen.has(value)) {
+                        seen.add(value);
+                        uniqueRows.push(data[i]);
+                    } else {
+                        removedCount++;
+                    }
+                }
+            }
+            
+            filteredData[currentSheet] = uniqueRows;
+            displayFilteredData();
+            
+            const info = document.getElementById('duplicateInfo');
+            info.style.display = 'block';
+            info.textContent = `${removedCount}개의 중복 행이 제거되었습니다. (남은 행: ${uniqueRows.length - 1}개)`;
+        }
+        
+        // 통계 분석
+        function displayStatsOptions() {
+            const data = filteredData[currentSheet];
+            if (!data || data.length === 0) return;
+            
+            const grid = document.getElementById('statsOptionsGrid');
+            const headers = data[0];
+            
+            window.columnStatsOptions = {};
+            
+            grid.innerHTML = headers.map((header, idx) => {
+                if (idx === 0 && currentSheet !== '📊 통합 시트') return '';
+                
+                window.columnStatsOptions[idx] = {
+                    count: true,
+                    unique: false,
+                    sum: false,
+                    mean: false,
+                    median: false,
+                    min: false,
+                    max: false,
+                    std: false,
+                    frequency: false,
+                    ox: false
+                };
+                
+                return `
+                    <div class="stats-column">
+                        <h4>${escapeHtml(header)}</h4>
+                        <label><input type="checkbox" checked onchange="updateStatsOption(${idx}, 'count', this.checked)"> 개수 통계</label>
+                        <label><input type="checkbox" onchange="updateStatsOption(${idx}, 'unique', this.checked)"> 고유값 수</label>
+                        <label><input type="checkbox" onchange="updateStatsOption(${idx}, 'sum', this.checked)"> 합계</label>
+                        <label><input type="checkbox" onchange="updateStatsOption(${idx}, 'mean', this.checked)"> 평균</label>
+                        <label><input type="checkbox" onchange="updateStatsOption(${idx}, 'median', this.checked)"> 중앙값</label>
+                        <label><input type="checkbox" onchange="updateStatsOption(${idx}, 'min', this.checked)"> 최소값</label>
+                        <label><input type="checkbox" onchange="updateStatsOption(${idx}, 'max', this.checked)"> 최대값</label>
+                        <label><input type="checkbox" onchange="updateStatsOption(${idx}, 'std', this.checked)"> 표준편차</label>
+                        <label><input type="checkbox" onchange="updateStatsOption(${idx}, 'frequency', this.checked)"> 빈도분석 (상위3)</label>
+                        <label><input type="checkbox" onchange="updateStatsOption(${idx}, 'ox', this.checked)"> O/X 분석</label>
+                    </div>
+                `;
+            }).join('');
+        }
+        
+        function updateStatsOption(colIdx, option, checked) {
+            window.columnStatsOptions[colIdx][option] = checked;
+        }
+        
+        function calculateStats() {
+            const data = filteredData[currentSheet];
+            if (!data || data.length < 2) {
+                alert('통계를 계산할 데이터가 없습니다.');
+                return;
+            }
+            
+            showLoading();
+            
+            setTimeout(() => {
+                const headers = data[0];
+                window.calculatedStats = {};
+                
+                headers.forEach((header, colIdx) => {
+                    const options = window.columnStatsOptions[colIdx];
+                    if (!options) return;
+                    
+                    const values = [];
+                    const numericValues = [];
+                    
+                    for (let i = 1; i < data.length; i++) {
+                        const val = data[i][colIdx];
+                        values.push(val);
+                        
+                        const num = parseFloat(val);
+                        if (!isNaN(num)) {
+                            numericValues.push(num);
+                        }
+                    }
+                    
+                    const stats = {
+                        total_rows: values.length,
+                        non_empty: values.filter(v => String(v).trim() !== '').length,
+                        empty: values.filter(v => String(v).trim() === '').length
+                    };
+                    
+                    if (options.unique) {
+                        stats.unique = new Set(values).size;
+                    }
+                    
+                    if (numericValues.length > 0) {
+                        if (options.sum) {
+                            stats.sum = numericValues.reduce((a, b) => a + b, 0);
+                        }
+                        if (options.mean) {
+                            stats.mean = stats.sum / numericValues.length;
+                        }
+                        if (options.median) {
+                            const sorted = [...numericValues].sort((a, b) => a - b);
+                            const mid = Math.floor(sorted.length / 2);
+                            stats.median = sorted.length % 2 === 0 
+                                ? (sorted[mid - 1] + sorted[mid]) / 2 
+                                : sorted[mid];
+                        }
+                        if (options.min) {
+                            stats.min = Math.min(...numericValues);
+                        }
+                        if (options.max) {
+                            stats.max = Math.max(...numericValues);
+                        }
+                        if (options.std && options.mean) {
+                            const mean = stats.mean;
+                            const variance = numericValues.reduce((sum, val) => 
+                                sum + Math.pow(val - mean, 2), 0) / numericValues.length;
+                            stats.std = Math.sqrt(variance);
+                        }
+                    }
+                    
+                    if (options.frequency) {
+                        const freq = {};
+                        values.forEach(v => {
+                            const key = String(v).trim();
+                            if (key) freq[key] = (freq[key] || 0) + 1;
+                        });
+                        stats.topValues = Object.entries(freq)
+                            .sort((a, b) => b[1] - a[1])
+                            .slice(0, 3);
+                    }
+                    
+                    if (options.ox) {
+                        let oCount = 0, xCount = 0;
+                        values.forEach(v => {
+                            const val = String(v).trim().toUpperCase();
+                            if (val === 'O' || val === '○' || val === 'Ο') oCount++;
+                            else if (val === 'X' || val === '×' || val === 'Χ') xCount++;
+                        });
+                        const total = oCount + xCount;
+                        stats.oxAnalysis = {
+                            o: oCount,
+                            x: xCount,
+                            oPercent: total > 0 ? ((oCount / total) * 100).toFixed(1) : 0,
+                            xPercent: total > 0 ? ((xCount / total) * 100).toFixed(1) : 0
+                        };
+                    }
+                    
+                    window.calculatedStats[colIdx] = stats;
+                });
+                
+                displayStatsResults();
+                hideLoading();
+            }, 100);
+        }
+        
+        function displayStatsResults() {
+            const resultsDiv = document.getElementById('statsResults');
+            resultsDiv.style.display = 'block';
+            
+            const data = filteredData[currentSheet];
+            const headers = data[0];
+            
+            const thead = document.getElementById('statsTableHead');
+            const tbody = document.getElementById('statsTableBody');
+            
+            // 헤더 (파일명 열 제외)
+            let headerRow = '<tr><th>통계 항목</th>';
+            for (let i = 1; i < headers.length; i++) {
+                headerRow += `<th>${escapeHtml(headers[i])}</th>`;
+            }
+            headerRow += '</tr>';
+            thead.innerHTML = headerRow;
+            
+            // 통계 행 생성
+            const statTypes = [
+                { key: 'total_rows', label: '총 행 수', option: 'count' },
+                { key: 'non_empty', label: '비어있지 않은 행', option: 'count' },
+                { key: 'empty', label: '비어있는 행', option: 'count' },
+                { key: 'unique', label: '고유값 수', option: 'unique' },
+                { key: 'sum', label: '합계', option: 'sum' },
+                { key: 'mean', label: '평균', option: 'mean' },
+                { key: 'median', label: '중앙값', option: 'median' },
+                { key: 'min', label: '최소값', option: 'min' },
+                { key: 'max', label: '최대값', option: 'max' },
+                { key: 'std', label: '표준편차', option: 'std' }
+            ];
+            
+            let bodyHTML = '';
+            
+            statTypes.forEach(({ key, label, option }) => {
+                let row = `<tr><td style="font-weight: bold;">${label}</td>`;
+                for (let i = 1; i < headers.length; i++) {
+                    const stats = window.calculatedStats[i];
+                    const options = window.columnStatsOptions[i];
+                    
+                    if (stats && options && options[option] && stats[key] !== undefined) {
+                        const value = typeof stats[key] === 'number' && !Number.isInteger(stats[key])
+                            ? stats[key].toFixed(2)
+                            : stats[key];
+                        row += `<td>${value}</td>`;
+                    } else {
+                        row += '<td>-</td>';
+                    }
+                }
+                row += '</tr>';
+                bodyHTML += row;
+            });
+            
+            // O/X 분석
+            let hasOX = false;
+            for (let i = 1; i < headers.length; i++) {
+                const options = window.columnStatsOptions[i];
+                if (options && options.ox) {
+                    hasOX = true;
+                    break;
+                }
+            }
+            
+            if (hasOX) {
+                const oxTypes = [
+                    { key: 'o', label: 'O 개수' },
+                    { key: 'x', label: 'X 개수' },
+                    { key: 'oPercent', label: 'O 비율(%)' },
+                    { key: 'xPercent', label: 'X 비율(%)' }
+                ];
+                
+                oxTypes.forEach(({ key, label }) => {
+                    let row = `<tr><td style="font-weight: bold;">${label}</td>`;
+                    for (let i = 1; i < headers.length; i++) {
+                        const stats = window.calculatedStats[i];
+                        const options = window.columnStatsOptions[i];
+                        
+                        if (stats && options && options.ox && stats.oxAnalysis) {
+                            row += `<td>${stats.oxAnalysis[key]}</td>`;
+                        } else {
+                            row += '<td>-</td>';
+                        }
+                    }
+                    row += '</tr>';
+                    bodyHTML += row;
+                });
+            }
+            
+            // 빈도 분석
+            let hasFreq = false;
+            for (let i = 1; i < headers.length; i++) {
+                const options = window.columnStatsOptions[i];
+                if (options && options.frequency) {
+                    hasFreq = true;
+                    break;
+                }
+            }
+            
+            if (hasFreq) {
+                for (let rank = 0; rank < 3; rank++) {
+                    let row = `<tr><td style="font-weight: bold;">${rank + 1}위 빈도</td>`;
+                    for (let i = 1; i < headers.length; i++) {
+                        const stats = window.calculatedStats[i];
+                        const options = window.columnStatsOptions[i];
+                        
+                        if (stats && options && options.frequency && stats.topValues && stats.topValues[rank]) {
+                            const [value, count] = stats.topValues[rank];
+                            const percent = ((count / stats.non_empty) * 100).toFixed(1);
+                            row += `<td>${value} (${count}개, ${percent}%)</td>`;
+                        } else {
+                            row += '<td>-</td>';
+                        }
+                    }
+                    row += '</tr>';
+                    bodyHTML += row;
+                }
+            }
+            
+            tbody.innerHTML = bodyHTML;
+        }
+        
+        // 내보내기 함수들
+        function exportStatsExcel() {
+            if (!window.calculatedStats || Object.keys(window.calculatedStats).length === 0) {
+                alert('먼저 통계를 계산해주세요.');
+                return;
+            }
+            
+            const wb = XLSX.utils.book_new();
+            const data = filteredData[currentSheet];
+            const headers = data[0];
+            
+            // 통계 시트
+            const statsData = [['통계 항목', ...headers.slice(1)]];
+            
+            const statTypes = [
+                { key: 'total_rows', label: '총 행 수' },
+                { key: 'non_empty', label: '비어있지 않은 행' },
+                { key: 'empty', label: '비어있는 행' },
+                { key: 'unique', label: '고유값 수' },
+                { key: 'sum', label: '합계' },
+                { key: 'mean', label: '평균' },
+                { key: 'median', label: '중앙값' },
+                { key: 'min', label: '최소값' },
+                { key: 'max', label: '최대값' },
+                { key: 'std', label: '표준편차' }
+            ];
+            
+            statTypes.forEach(({ key, label }) => {
+                const row = [label];
+                for (let i = 1; i < headers.length; i++) {
+                    const stats = window.calculatedStats[i];
+                    if (stats && stats[key] !== undefined) {
+                        row.push(stats[key]);
+                    } else {
+                        row.push('');
+                    }
+                }
+                statsData.push(row);
+            });
+            
+            // O/X 분석이 있으면 추가
+            let hasOX = false;
+            for (let i = 1; i < headers.length; i++) {
+                const options = window.columnStatsOptions[i];
+                if (options && options.ox) {
+                    hasOX = true;
+                    break;
+                }
+            }
+            
+            if (hasOX) {
+                const oxTypes = [
+                    { key: 'o', label: 'O 개수' },
+                    { key: 'x', label: 'X 개수' },
+                    { key: 'oPercent', label: 'O 비율(%)' },
+                    { key: 'xPercent', label: 'X 비율(%)' }
+                ];
+                
+                oxTypes.forEach(({ key, label }) => {
+                    const row = [label];
+                    for (let i = 1; i < headers.length; i++) {
+                        const stats = window.calculatedStats[i];
+                        const options = window.columnStatsOptions[i];
+                        
+                        if (stats && options && options.ox && stats.oxAnalysis) {
+                            row.push(stats.oxAnalysis[key]);
+                        } else {
+                            row.push('');
+                        }
+                    }
+                    statsData.push(row);
+                });
+            }
+            
+            // 빈도 분석이 있으면 추가
+            let hasFreq = false;
+            for (let i = 1; i < headers.length; i++) {
+                const options = window.columnStatsOptions[i];
+                if (options && options.frequency) {
+                    hasFreq = true;
+                    break;
+                }
+            }
+            
+            if (hasFreq) {
+                for (let rank = 0; rank < 3; rank++) {
+                    const row = [`${rank + 1}위 빈도`];
+                    for (let i = 1; i < headers.length; i++) {
+                        const stats = window.calculatedStats[i];
+                        const options = window.columnStatsOptions[i];
+                        
+                        if (stats && options && options.frequency && stats.topValues && stats.topValues[rank]) {
+                            const [value, count] = stats.topValues[rank];
+                            const percent = ((count / stats.non_empty) * 100).toFixed(1);
+                            row.push(`${value} (${count}개, ${percent}%)`);
+                        } else {
+                            row.push('');
+                        }
+                    }
+                    statsData.push(row);
+                }
+            }
+            
+            const ws = XLSX.utils.aoa_to_sheet(statsData);
+            XLSX.utils.book_append_sheet(wb, ws, '통계결과');
+            
+            const fileName = `통계결과_${currentSheet}_${new Date().toISOString().slice(0,10)}.xlsx`;
+            XLSX.writeFile(wb, fileName);
+        }
+        
+        function exportIntegratedExcel() {
+            if (Object.keys(integratedData).length === 0) {
+                alert('통합할 데이터가 없습니다.');
+                return;
+            }
+            
+            const wb = XLSX.utils.book_new();
+            
+            Object.entries(integratedData).forEach(([sheetName, data]) => {
+                if (data && data.length > 0) {
+                    const ws = XLSX.utils.aoa_to_sheet(data);
+                    XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
+                }
+            });
+            
+            const fileName = `통합데이터_전체_${uploadedFiles.length}개파일_${new Date().toISOString().slice(0,10)}.xlsx`;
+            XLSX.writeFile(wb, fileName);
+        }
+        
+        // 유틸리티 함수
+        function escapeHtml(text) {
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return String(text).replace(/[&<>"']/g, m => map[m]);
+        }
+        
+        function showLoading() {
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+        }
+        
+        function hideLoading() {
+            document.getElementById('loadingOverlay').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
